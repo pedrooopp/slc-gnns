@@ -98,8 +98,7 @@ slc-gnns/
 │   ├── 02_graph_variants_exploration.ipynb
 │   ├── 03_model_prototyping.ipynb
 │   ├── 04_plot_level_vs_flow.ipynb
-│   ├── 05_plot_scatterplots.ipynb
-│   └── archive/             # earlier iterations, kept for reference
+│   └── 05_plot_scatterplots.ipynb
 ├── data/input_data/         # Processed parquet datasets + station coordinates
 ├── images/                  # Figures used in this README
 ├── environment/             # Conda/mamba setup script and full pinned freeze
