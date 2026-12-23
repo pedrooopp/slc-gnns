@@ -25,7 +25,7 @@ Project developed for the *Taller de Sistemas Ciber-Físicos* (TSC-F) course at 
 1. **Data construction and analysis**: daily streamflow (DINAGUA), precipitation stations and meteorological variables from INIA Las Brujas (temperature, humidity, wind, radiation, evapotranspiration, heliophany), 2011–2022. Missing-data analysis and imputation live in [`notebooks/01_data_preparation.ipynb`](notebooks/01_data_preparation.ipynb).
 2. **Graph modelling**: edge lists for every topology are defined in [`source/graphs.py`](source/graphs.py) (`GRAPH_DEFINITIONS`). Variants 5–10 use mean areal precipitation (MAP) over the basin; the others use the individual stations. Edge weights are IDW on station distance.
 3. **GNN implementation**: the architectures are in [`source/models.py`](source/models.py). Time steps are folded into a single large graph so a whole window is processed in one convolution call.
-4. **Evaluation**: chronological 80/20 train/test split, MinMax scaling fitted on the training set only, NSE as metric.
+4. **Evaluation**: chronological 80/20 train/test split, with the last 20% of the training period held out as validation for the Optuna search; the final model is retrained on train + validation. MinMax scaling fitted on the training set only, NSE as metric.
 5. **Interpretability**: Captum attributions over variables, nodes and time steps.
 
 ### Example architecture (graph convolution → GRU)
@@ -65,7 +65,13 @@ These results show the top 10 models compared with the fine-tuned Random Forest 
 | Attention + Recurrence | Graph 10 v4 | 0.86 | 0.77 |
 | Baseline RF (Vilaseca et al. 2023) | — | 0.84 | 0.69 |
 
-In every pair, adding a self-loop on the target node substantially improves the test NSE. In this codebase a self-loop on the Florida node means the station's own **past streamflow is fed to the model as an input** (autoregressive); without it, streamflow is masked and the model has to infer it from precipitation and meteorological stations alone. So the table mostly quantifies how much the autoregressive signal helps, which is why the non-autoregressive graphs (5, 7, 9, 11) are the harder and more interesting benchmark. Results of the full architecture × graph × weighting grid come from the cluster scripts (see [`cluster_scripts/`](cluster_scripts/)); they are written to a results directory of your choice and are not versioned in this repository.
+**How to read these numbers**
+
+- **All ten models are autoregressive.** Graphs 2, 6, 8 and 10 have a self-loop on the Florida node, which in this codebase means the station's own **past streamflow is fed to the model as an input**. Without the self-loop (graphs 1, 3, 5, 7, 9 and 11), streamflow is masked and the model has to infer it from precipitation and meteorological stations alone, which is the harder benchmark.
+- **The ranking uses the test set.** Hyperparameters are selected on a validation split, but the ten rows shown are the best of the full grid by test NSE, so the top scores are somewhat optimistic.
+- **No persistence baseline yet.** For next-day forecasts with past streamflow as input, "tomorrow equals today" is a natural reference and has not been reported here.
+
+Results of the full architecture × graph × weighting grid come from the cluster scripts (see [`cluster_scripts/`](cluster_scripts/)); they are written to a results directory of your choice and are not versioned in this repository.
 
 ## Repository structure
 
