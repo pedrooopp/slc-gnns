@@ -1,17 +1,21 @@
 """
-Persistence baseline: tomorrow's streamflow equals today's.
+Simple baselines for next-day streamflow, using only the station's own past streamflow:
 
-Uses the same data, chronological split, test days and metric (NSE) as the GNNs,
-so its score is directly comparable with theirs. No training is involved.
+- persistence: tomorrow's streamflow equals today's
+- linear regression on the last `window` days
+
+Both use the same data, chronological split, test days and metric (NSE) as the
+GNNs, so the scores are directly comparable.
 
 Run from the repository root:
-    python -m cluster_scripts.persistence_baseline
+    python -m cluster_scripts.baselines
 """
 import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LinearRegression
 
 from source.training_config import TARGET_STATION, TARGET_VARIABLE, TRAIN_RATIO
 
@@ -29,6 +33,21 @@ def persistence_nse(flow, window):
     return nse(flow[window:], flow[window - 1:-1])
 
 
+def make_windows(flow, window):
+    """Inputs are `window` consecutive days, the target is the following day."""
+    X = np.lib.stride_tricks.sliding_window_view(flow[:-1], window)
+    return X, flow[window:]
+
+
+def linear_regression_nse(train, test, window):
+    """Train and test NSE of a least-squares fit on past streamflow."""
+    X_train, y_train = make_windows(train, window)
+    X_test, y_test = make_windows(test, window)
+    model = LinearRegression().fit(X_train, y_train)
+    # Negative streamflow is set to zero, as for the GNNs
+    return tuple(nse(y, np.maximum(model.predict(X), 0)) for X, y in ((X_train, y_train), (X_test, y_test)))
+
+
 def top_days_variance_share(y_true, k=5):
     """Share of the NSE denominator that comes from the k most extreme days."""
     deviations = np.sort((y_true - y_true.mean()) ** 2)
@@ -36,7 +55,7 @@ def top_days_variance_share(y_true, k=5):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Persistence baseline for next-day streamflow at Florida.")
+    parser = argparse.ArgumentParser(description="Simple baselines for next-day streamflow at Florida.")
     parser.add_argument("--data-dir", type=Path, default=Path("data/input_data"))
     parser.add_argument("--start-date", default="2011-01-01")
     parser.add_argument("--end-date", default="2022-03-28")
@@ -55,6 +74,7 @@ if __name__ == "__main__":
 
         print(file_name)
         print(f"  test days: {len(test) - args.window} ({first_day:%Y-%m-%d} to {df.index[-1]:%Y-%m-%d})")
-        print(f"  NSE train: {persistence_nse(train, args.window):.4f}")
-        print(f"  NSE test:  {persistence_nse(test, args.window):.4f}")
+        lr_train, lr_test = linear_regression_nse(train, test, args.window)
+        print(f"  persistence        NSE train: {persistence_nse(train, args.window):.4f}  test: {persistence_nse(test, args.window):.4f}")
+        print(f"  linear regression  NSE train: {lr_train:.4f}  test: {lr_test:.4f}")
         print(f"  share of test variance from the 5 most extreme days: {top_days_variance_share(test[args.window:]):.1%}")
