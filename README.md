@@ -64,12 +64,20 @@ These results show the top 10 models compared with the fine-tuned Random Forest 
 | Attention + Recurrence | Graph 6 | 0.89 | 0.77 |
 | Attention + Recurrence | Graph 10 v4 | 0.86 | 0.77 |
 | Baseline RF (Vilaseca et al. 2023) | — | 0.84 | 0.69 |
+| Persistence (tomorrow = today) | — | 0.14 | 0.17 |
 
 **How to read these numbers**
 
 - **All ten models are autoregressive.** Graphs 2, 6, 8 and 10 have a self-loop on the Florida node, which in this codebase means the station's own **past streamflow is fed to the model as an input**. Without the self-loop (graphs 1, 3, 5, 7, 9 and 11), streamflow is masked and the model has to infer it from precipitation and meteorological stations alone, which is the harder benchmark.
 - **The ranking uses the test set.** Hyperparameters are selected on a validation split, but the ten rows shown are the best of the full grid by test NSE, so the top scores are somewhat optimistic.
-- **No persistence baseline yet.** For next-day forecasts with past streamflow as input, "tomorrow equals today" is a natural reference and has not been reported here.
+- **Persistence is a weak baseline here.** Predicting that tomorrow's streamflow equals today's gives a test NSE of only 0.17, on the same test days as the models with a 36-day window. So the scores above are not explained by simply repeating the last observed value.
+- **NSE is dominated by floods.** It uses squared errors, and the 5 highest-impact days out of 785 account for 87% of the test-set variance. The scores mostly reflect a few extreme events and say little about accuracy on ordinary days.
+
+The persistence scores and the flood share can be reproduced without training anything:
+
+```bash
+python -m cluster_scripts.persistence_baseline
+```
 
 Results of the full architecture × graph × weighting grid come from the cluster scripts (see [`cluster_scripts/`](cluster_scripts/)); they are written to a results directory of your choice and are not versioned in this repository.
 
@@ -83,7 +91,7 @@ slc-gnns/
 │   ├── gnn_training.py      # model search and final training pipeline
 │   ├── training_config.py   # epochs, split ratios, target station/variable
 │   └── utils.py
-├── cluster_scripts/         # CLI entry point + SLURM/Optuna job scripts
+├── cluster_scripts/         # CLI entry point, persistence baseline + SLURM/Optuna job scripts
 ├── notebooks/               # Exploration and analysis (numbered in reading order)
 │   ├── 01_data_preparation.ipynb
 │   ├── 02_graph_variants_exploration.ipynb
